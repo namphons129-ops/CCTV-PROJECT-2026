@@ -113,7 +113,7 @@ def _key_finding(cams):
     busy, quiet = ranked.head(n), ranked.tail(n)
     # counts only: distance columns are blank when nothing is within 500 m, so their averages mislead
     feats = [c for c in data.feature_cols(cams) if data.feature_kind(c) == "count" and cams[c].nunique() > 1]
-    rho = cams[feats].corrwith(cams["avg_vehicles"], method="spearman").dropna()
+    rho = data.spearman(cams[feats], cams["avg_vehicles"]).dropna()
     top = [c for c in rho.abs().sort_values(ascending=False).index if abs(rho[c]) >= WEAK][:3]
 
     with st.container(border=True):

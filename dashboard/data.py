@@ -58,6 +58,11 @@ def feature_cols(df: pd.DataFrame) -> list[str]:
     return district + osm
 
 
+def spearman(features: pd.DataFrame, target: pd.Series) -> pd.Series:
+    """Spearman correlation of each column with target (Pearson on ranks), without needing scipy."""
+    return features.rank().corrwith(target.rank())
+
+
 def camera_table(f: pd.DataFrame, classes: list[str]) -> pd.DataFrame:
     """One row per camera: location info + average counts over the filtered images."""
     static = [c for c in ("cam_label", "latitude", "longitude", "district_en") if c in f.columns]

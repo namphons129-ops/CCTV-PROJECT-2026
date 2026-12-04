@@ -261,7 +261,7 @@ def location_factors(top_n: Annotated[int, Field(ge=1, le=30)] = 10) -> list[dic
     with busier cameras. Spearman correlation across cameras; association, not cause."""
     t = _cams()
     feats = [c for c in data.feature_cols(t) if data.feature_kind(c) != "distance" and t[c].nunique() > 1]
-    rho = t[feats].corrwith(t["avg_vehicles"], method="spearman").dropna()
+    rho = data.spearman(t[feats], t["avg_vehicles"]).dropna()
     rho = rho.reindex(rho.abs().sort_values(ascending=False).index).head(top_n)
     return [{"feature": data.pretty(k), "spearman_rho": _r(v),
              "direction": "busier cameras have more/higher" if v > 0 else "busier cameras have less/lower"}
