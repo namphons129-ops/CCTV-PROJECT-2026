@@ -1,0 +1,2 @@
+# >100 MB: stored with Git LFS (GitHub's large-file storage)
+images_clean.csv filter=lfs diff=lfs merge=lfs -text

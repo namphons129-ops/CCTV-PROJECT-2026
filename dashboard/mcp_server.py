@@ -1,0 +1,306 @@
+"""
+MCP server: the Bangkok CCTV traffic data as tools an LLM can call.
+
+- Used in-process by the dashboard's "Ask the data" tab (views/chat.py).
+- Also runs on its own (stdio), e.g. for Claude Desktop or the MCP Inspector:
+      python dashboard/mcp_server.py
+      fastmcp dev dashboard/mcp_server.py
+"""
+import sys
+from pathlib import Path
+from typing import Annotated, Literal
+
+import pandas as pd
+from fastmcp import FastMCP
+from pydantic import Field
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config as cfg  # noqa: E402
+import data  # noqa: E402
+
+mcp = FastMCP(
+    "Bangkok CCTV Traffic",
+    instructions="Traffic counts from 100 Bangkok CCTV cameras (25-31 Aug 2026, 06:00-21:59). "
+                 "Vehicles per image = avg vehicles detected by YOLO in one CCTV snapshot.",
+)
+
+# ---------------------------------------------------------------------------
+# data (the dashboard passes in its cached frame; standalone loads it here)
+# ---------------------------------------------------------------------------
+_STATE = {"df": None, "source": None, "cams": None, "places": None}
+
+
+def set_data(df: pd.DataFrame, source: str | None = None):
+    if _STATE["df"] is not df:
+        _STATE.update(df=df, source=source, cams=None)
+
+
+def set_places(places: pd.DataFrame | None):
+    if places is not None:
+        _STATE["places"] = places
+
+
+def _places() -> pd.DataFrame:
+    if _STATE["places"] is None:
+        if not cfg.PLACES_CSV.exists():
+            raise ValueError("Nearby-places data (osm_nearby_places_long.csv) is not available.")
+        _STATE["places"] = data.load_places()
+    return _STATE["places"]
+
+
+def _df() -> pd.DataFrame:
+    if _STATE["df"] is None:
+        name, path = next((n, p) for n, p in cfg.COUNT_SOURCES.items() if p.exists())
+        set_data(data.merge(data.load_images(), data.load_counts(path)), name)
+    return _STATE["df"]
+
+
+def _cams() -> pd.DataFrame:
+    """Per-camera table over all images (cached)."""
+    if _STATE["cams"] is None:
+        d = _df()
+        t = data.camera_table(d, data.classes_in(d))
+        names = d.drop_duplicates("camera_id").set_index("camera_id")
+        t["name_en"] = t["camera_id"].map(names["location_en"])
+        t["name_th"] = t["camera_id"].map(names["location"]) if "location" in names else None
+        _STATE["cams"] = t.sort_values("avg_vehicles", ascending=False).reset_index(drop=True)
+    return _STATE["cams"]
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+Vehicle = Literal["all", "car", "motorcycle", "bus", "truck"]
+CameraId = Annotated[str | None, Field(description="Camera ID, e.g. '112'. Use find_cameras to look one up.")]
+District = Annotated[str | None, Field(description="District name in English, e.g. 'Ratchathewi'.")]
+Day = Annotated[str | None, Field(description="Day of week, e.g. 'Monday'.")]
+Weekend = Annotated[bool | None, Field(description="True = Sat/Sun only, False = Mon-Fri only.")]
+Hour = Annotated[int | None, Field(description="Hour of day 6-21 (24h clock).")]
+VehicleArg = Annotated[Vehicle, Field(description="Which vehicles to count. 'all' = every vehicle type.")]
+
+
+def _r(x, n: int = 2):
+    return None if x is None or pd.isna(x) else round(float(x), n)
+
+
+def _col(vehicle: str) -> str:
+    return "n_vehicles" if vehicle == "all" else vehicle
+
+
+def _name(row) -> str:
+    en, th = row.get("name_en"), row.get("name_th")
+    return str(en if pd.notna(en) else th if pd.notna(th) else "(no name)")
+
+
+def _filter(d, camera_id=None, district=None, day=None, weekend=None, hour=None) -> pd.DataFrame:
+    m = pd.Series(True, index=d.index)
+    if camera_id is not None:
+        cid = str(camera_id).strip()
+        if cid not in set(d["camera_id"]):
+            raise ValueError(f"Unknown camera_id '{cid}'. Use find_cameras to look up camera IDs.")
+        m &= d["camera_id"].eq(cid)
+    if district:
+        names = d["district_en"].dropna().unique()
+        hit = [x for x in names if x.lower() == district.strip().lower()] or \
+              [x for x in names if district.strip().lower() in x.lower()]
+        if not hit:
+            raise ValueError(f"Unknown district '{district}'. Valid: {', '.join(sorted(names))}")
+        m &= d["district_en"].isin(hit)
+    if day:
+        full = [x for x in cfg.DOW_ORDER if x.lower().startswith(day.strip().lower()[:3])]
+        if not full:
+            raise ValueError(f"Unknown day '{day}'. Use Monday ... Sunday.")
+        m &= d["day_name"].eq(full[0])
+    if weekend is not None:
+        m &= d["weekend"].eq("Weekend" if weekend else "Weekday")
+    if hour is not None:
+        m &= d["hour"].eq(int(hour))
+    out = d[m]
+    if out.empty:
+        raise ValueError("No images match these filters (data covers 25-31 Aug 2026, hours 6-21).")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# tools
+# ---------------------------------------------------------------------------
+def dataset_overview() -> dict:
+    """What the dataset covers plus city-wide headline numbers. Call this first for general questions."""
+    d = _df()
+    hourly = d.groupby("hour")["n_vehicles"].mean()
+    return {
+        "counts_source": _STATE["source"],
+        "images": int(len(d)),
+        "cameras": int(d["camera_id"].nunique()),
+        "districts": int(d["district_en"].nunique()),
+        "dates": f"{d['timestamp'].min():%Y-%m-%d} to {d['timestamp'].max():%Y-%m-%d}",
+        "hours": f"{int(d['hour'].min()):02d}:00-{int(d['hour'].max()):02d}:59",
+        "avg_vehicles_per_image": _r(d["n_vehicles"].mean()),
+        "avg_per_image_by_type": {c: _r(d[c].mean()) for c in data.classes_in(d)},
+        "busiest_hour": f"{int(hourly.idxmax()):02d}:00",
+        "quietest_hour": f"{int(hourly.idxmin()):02d}:00",
+        "weekday_avg": _r(d.loc[d["weekend"] == "Weekday", "n_vehicles"].mean()),
+        "weekend_avg": _r(d.loc[d["weekend"] == "Weekend", "n_vehicles"].mean()),
+    }
+
+
+def find_cameras(
+    query: Annotated[str, Field(description="Camera ID, place/road name (English or Thai) or district.")],
+    limit: Annotated[int, Field(description="Max results.", ge=1, le=30)] = 10,
+) -> list[dict]:
+    """Look up cameras by ID, location name (English or Thai) or district. Returns IDs to use in other tools."""
+    t, q = _cams(), query.strip().lower()
+    hay = (t["camera_id"].astype(str) + " | " + t["name_en"].fillna("").astype(str) + " | "
+           + t["name_th"].fillna("").astype(str) + " | " + t["district_en"].fillna("").astype(str)).str.lower()
+    hit = t[t["camera_id"].eq(query.strip()) | hay.str.contains(q, regex=False)]
+    return [{"camera_id": r["camera_id"], "name": _name(r), "district": r["district_en"],
+             "avg_vehicles_per_image": _r(r["avg_vehicles"], 1)} for _, r in hit.head(limit).iterrows()]
+
+
+def camera_stats(camera_id: Annotated[str, Field(description="Camera ID, e.g. '112'.")]) -> dict:
+    """Full profile of one camera: rank, vehicle mix, peak hours, weekday vs weekend, rain vs dry, nearby places."""
+    d = _df()
+    one = _filter(d, camera_id=camera_id)
+    t = _cams()
+    row = t[t["camera_id"] == one["camera_id"].iloc[0]].iloc[0]
+    prof = one.groupby("hour")["n_vehicles"].mean()
+    nearby = {data.pretty(c).replace("No. of ", "").replace(" within 500 m", ""): int(row[c])
+              for c in t.columns if c.startswith("osm_n_") and pd.notna(row[c]) and row[c] > 0}
+    return {
+        "camera_id": row["camera_id"], "name": _name(row), "name_th": row.get("name_th"),
+        "district": row["district_en"], "lat": _r(row["latitude"], 5), "lon": _r(row["longitude"], 5),
+        "images": int(len(one)),
+        "avg_vehicles_per_image": _r(one["n_vehicles"].mean()),
+        "city_avg_vehicles_per_image": _r(d["n_vehicles"].mean()),
+        "rank_busiest": f"{int(t.index[t['camera_id'] == row['camera_id']][0]) + 1} of {len(t)}",
+        "avg_per_image_by_type": {c: _r(one[c].mean()) for c in data.classes_in(d)},
+        "peak_hour": f"{int(prof.idxmax()):02d}:00", "quietest_hour": f"{int(prof.idxmin()):02d}:00",
+        "weekday_avg": _r(one.loc[one["weekend"] == "Weekday", "n_vehicles"].mean()),
+        "weekend_avg": _r(one.loc[one["weekend"] == "Weekend", "n_vehicles"].mean()),
+        "raining_avg": _r(one.loc[one["raining"] == "Raining", "n_vehicles"].mean()),
+        "dry_avg": _r(one.loc[one["raining"] == "Dry", "n_vehicles"].mean()),
+        "places_within_500m": nearby,
+    }
+
+
+def rank_cameras(
+    order: Annotated[Literal["busiest", "quietest"], Field(description="Sort direction.")] = "busiest",
+    top_n: Annotated[int, Field(ge=1, le=30)] = 10,
+    vehicle: VehicleArg = "all",
+    hour: Hour = None, day: Day = None, weekend: Weekend = None, district: District = None,
+) -> list[dict]:
+    """Rank cameras by average vehicles per image, optionally for a given hour / day / weekend / district / vehicle type."""
+    f = _filter(_df(), district=district, day=day, weekend=weekend, hour=hour)
+    col = _col(vehicle)
+    g = f.groupby("camera_id")[col].agg(["mean", "size"])
+    g = g[g["size"] >= 5].sort_values("mean", ascending=(order == "quietest")).head(top_n)
+    t = _cams().set_index("camera_id")
+    return [{"rank": i + 1, "camera_id": cid, "name": _name(t.loc[cid]), "district": t.loc[cid, "district_en"],
+             f"avg_{'vehicles' if vehicle == 'all' else vehicle}_per_image": _r(r["mean"]), "images": int(r["size"])}
+            for i, (cid, r) in enumerate(g.iterrows())]
+
+
+def hourly_profile(
+    camera_id: CameraId = None, district: District = None, day: Day = None, weekend: Weekend = None,
+    vehicle: VehicleArg = "all",
+) -> dict:
+    """Average vehicles per image for each hour of the day (city-wide, or for one camera / district / day)."""
+    f = _filter(_df(), camera_id=camera_id, district=district, day=day, weekend=weekend)
+    p = f.groupby("hour")[_col(vehicle)].mean()
+    return {"by_hour": {f"{int(h):02d}:00": _r(v) for h, v in p.items()},
+            "peak_hour": f"{int(p.idxmax()):02d}:00", "quietest_hour": f"{int(p.idxmin()):02d}:00",
+            "images": int(len(f))}
+
+
+def day_of_week_profile(camera_id: CameraId = None, district: District = None, vehicle: VehicleArg = "all") -> dict:
+    """Average vehicles per image for each day of the week (city-wide, or for one camera / district)."""
+    f = _filter(_df(), camera_id=camera_id, district=district)
+    p = f.groupby("day_name")[_col(vehicle)].mean().reindex(cfg.DOW_ORDER).dropna()
+    return {"by_day": {k: _r(v) for k, v in p.items()},
+            "busiest_day": p.idxmax(), "quietest_day": p.idxmin(),
+            "note": "Only one week of data, so each day is a single date (25-31 Aug 2026)."}
+
+
+def weather_effect(camera_id: CameraId = None, district: District = None, hour: Hour = None,
+                   vehicle: VehicleArg = "all") -> dict:
+    """How rain relates to traffic: averages by rain intensity, plus raining vs dry compared at the same hour."""
+    f = _filter(_df(), camera_id=camera_id, district=district, hour=hour)
+    col = _col(vehicle)
+    cat = f.groupby("rain_cat")[col].agg(["mean", "size"]).reindex(cfg.RAIN_LABELS).dropna()
+    by_h = f.groupby(["hour", "raining"])[col].mean().unstack()
+    same_hour = None
+    if {"Raining", "Dry"} <= set(by_h.columns):
+        both = by_h.dropna()
+        if len(both):
+            same_hour = _r((both["Raining"] - both["Dry"]).mean())
+    return {
+        "by_rain_intensity": {k: {"avg_per_image": _r(r["mean"]), "images": int(r["size"])} for k, r in cat.iterrows()},
+        "raining_avg": _r(f.loc[f["raining"] == "Raining", col].mean()),
+        "dry_avg": _r(f.loc[f["raining"] == "Dry", col].mean()),
+        "raining_minus_dry_at_same_hour": same_hour,
+        "note": "Hourly Open-Meteo weather. Same-hour comparison removes the time-of-day effect. Association, not cause.",
+    }
+
+
+def compare_districts(
+    order: Annotated[Literal["busiest", "quietest"], Field(description="Sort direction.")] = "busiest",
+    top_n: Annotated[int, Field(ge=1, le=60)] = 10,
+    vehicle: VehicleArg = "all",
+) -> list[dict]:
+    """Rank districts by average vehicles per image (mean of their cameras' averages)."""
+    t = _cams()
+    col = "avg_vehicles" if vehicle == "all" else f"avg_{vehicle}"
+    g = t.groupby("district_en").agg(avg=(col, "mean"), cameras=("camera_id", "size"))
+    g = g.sort_values("avg", ascending=(order == "quietest")).head(top_n)
+    return [{"rank": i + 1, "district": k, "avg_per_image": _r(r["avg"]), "cameras": int(r["cameras"])}
+            for i, (k, r) in enumerate(g.iterrows())]
+
+
+def location_factors(top_n: Annotated[int, Field(ge=1, le=30)] = 10) -> list[dict]:
+    """Which nearby features (counts of malls, schools, bus stops, road types within 500 m, district density...) go
+    with busier cameras. Spearman correlation across cameras; association, not cause."""
+    t = _cams()
+    feats = [c for c in data.feature_cols(t) if data.feature_kind(c) != "distance" and t[c].nunique() > 1]
+    rho = t[feats].corrwith(t["avg_vehicles"], method="spearman").dropna()
+    rho = rho.reindex(rho.abs().sort_values(ascending=False).index).head(top_n)
+    return [{"feature": data.pretty(k), "spearman_rho": _r(v),
+             "direction": "busier cameras have more/higher" if v > 0 else "busier cameras have less/lower"}
+            for k, v in rho.items()]
+
+
+PlaceType = Literal[tuple(cfg.PLACE_CATS)]
+
+
+def nearby_places(
+    camera_id: CameraId = None, district: District = None,
+    category: Annotated[PlaceType | None, Field(description="Only this type of place.")] = None,
+    limit: Annotated[int, Field(ge=1, le=50)] = 20,
+) -> dict:
+    """List named places (malls, markets, schools, universities, hospitals, temples, train stations, bus stops...)
+    within ~500 m of one camera or of a district's cameras, nearest first, plus counts per place type."""
+    if camera_id is None and not district:
+        raise ValueError("Give a camera_id or a district (use find_cameras to look up a camera).")
+    sub = _filter(_df(), camera_id=camera_id, district=district)
+    p = _places()
+    p = p[p["camera_id"].isin(set(sub["camera_id"]))]
+    if category:
+        p = p[p["category"] == category]
+    p = p.sort_values("distance_m").drop_duplicates("osm_id")
+    counts = p.groupby("category").size().sort_values(ascending=False)
+    named = p[p["named"]].head(limit)
+    return {
+        "cameras": sorted(set(sub["camera_id"]), key=lambda x: (len(x), x)),
+        "places_by_type": {data.cat_label(k, plural=True): int(v) for k, v in counts.items()},
+        "nearest_named_places": [{"type": r["type"], "name": r["name"], "distance_m": int(round(r["distance_m"])),
+                                  "camera_id": r["camera_id"]} for _, r in named.iterrows()],
+        "note": "OpenStreetMap places within 500 m of the camera(s).",
+    }
+
+
+TOOLS = [dataset_overview, find_cameras, camera_stats, rank_cameras, hourly_profile,
+         day_of_week_profile, weather_effect, compare_districts, location_factors, nearby_places]
+for _fn in TOOLS:
+    mcp.tool(_fn)
+
+if __name__ == "__main__":
+    mcp.run()

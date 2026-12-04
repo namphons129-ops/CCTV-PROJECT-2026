@@ -1,0 +1,26 @@
+# Deploy repo for the Streamlit dashboard: ignore everything, then allow only what the app needs.
+/*
+
+# --- the app ---
+!/dashboard/
+!/.streamlit/
+!/requirements.txt
+!/.gitignore
+!/.gitattributes
+
+# --- data the dashboard reads ---
+!/images_clean.csv
+!/cctv_images/
+!/yolo_out_ft/
+/yolo_out_ft/*
+!/yolo_out_ft/yolo_counts.csv
+!/external_data/
+/external_data/*
+!/external_data/clean/
+/external_data/clean/*
+!/external_data/clean/osm_nearby_places_long.csv
+
+# --- never upload ---
+/.streamlit/secrets.toml
+__pycache__/
+*.pyc
