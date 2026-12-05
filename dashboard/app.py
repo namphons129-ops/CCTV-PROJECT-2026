@@ -20,6 +20,11 @@ import data
 from views import camera, chat, locations, map_view, model, overview, time_patterns, weather
 
 st.set_page_config(page_title="Bangkok CCTV Traffic", page_icon="🚦", layout="wide")
+# spread the main tabs evenly across the full width
+st.markdown("""<style>
+.stTabs [data-baseweb="tab-list"] { gap: 0; }
+.stTabs [data-baseweb="tab-list"] button[data-baseweb="tab"] { flex: 1 1 0; justify-content: center; }
+</style>""", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
