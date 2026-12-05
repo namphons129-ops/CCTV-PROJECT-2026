@@ -306,8 +306,81 @@ def nearby_places(
     }
 
 
+ASSETS = Path(__file__).resolve().parent / "assets"
+MODEL_ABOUT = {
+    "YOLO11s": "small, pretrained on everyday photos (COCO), no CCTV training; the first full run",
+    "YOLO26s": "small, pretrained on everyday photos (COCO), no CCTV training",
+    "YOLO26m": "medium, pretrained on everyday photos (COCO), no CCTV training",
+    "YOLO26s fine-tuned": "YOLO26s fine-tuned on 273 hand-corrected CCTV images (Roboflow)",
+    "YOLO26m fine-tuned": "YOLO26m fine-tuned on 273 hand-corrected CCTV images (Roboflow); USED FOR ALL DASHBOARD COUNTS",
+}
+
+
+def _asset(name):
+    p = ASSETS / name
+    return pd.read_csv(p) if p.exists() else None
+
+
+def model_info() -> dict:
+    """How vehicles were detected and how accurate that is: the 5 YOLO models compared (pretrained vs fine-tuned),
+    accuracy on hand-labelled test images, counting error, per vehicle type scores, before/after on all images,
+    and caveats. Use for any question about the model, accuracy, reliability, fine-tuning or undercounting."""
+    out = {
+        "models": MODEL_ABOUT,
+        "how_labels_were_made": "273 CCTV frames hand-corrected in Roboflow, split 191 train / 55 validation / "
+                                "27 test. Classes: car, motorcycle, bus, truck (+ person, bicycle, not used).",
+        "settings": "Image size 640, confidence cut-off 0.25. A detection is correct if it overlaps a labelled "
+                    "vehicle of the same type by at least 50% (IoU >= 0.5).",
+    }
+    ev = _asset("model_eval.csv")
+    if ev is not None:
+        out["test_set"] = (f"{int(ev['images'].iloc[0])} held-out test images with {int(ev['true_vehicles'].iloc[0])} "
+                           f"labelled vehicles (about {ev['true_per_image'].iloc[0]:.1f} per image); "
+                           "no model trained on them")
+        out["accuracy_on_test_images"] = [{
+            "model": r["model"], "precision": _r(r["precision"]), "recall": _r(r["recall"]), "mAP50": _r(r["map50"]),
+            "count_error_per_image": _r(r["count_mae"], 1), "count_bias_per_image": _r(r["count_bias"], 1),
+            "AP50_by_type": {c: _r(r[f"ap50_{c}"]) for c in cfg.VEHICLES if f"ap50_{c}" in r}}
+            for _, r in ev.iterrows()]
+        out["metric_meanings"] = {
+            "precision": "share of the model's boxes that are real vehicles",
+            "recall": "share of real vehicles the model finds",
+            "mAP50": "overall detection score 0-1 (higher is better)",
+            "count_error_per_image": "average |predicted - true| vehicles per image (lower is better)",
+            "count_bias_per_image": "average predicted - true; negative means it undercounts"}
+    cc = _asset("model_compare_counts.csv")
+    if cc is not None:
+        v = cc.pivot_table(index="model", columns="type", values="avg_per_image")
+        out["avg_detections_per_image_on_1000_daytime_frames"] = {
+            m: {c: _r(v.loc[m, c]) for c in cfg.VEHICLES if c in v.columns} for m in v.index}
+    summ = _asset("model_summary.csv")
+    if summ is not None:
+        s = summ[summ["scope"] == "all"].pivot_table(index="metric", columns="model", values="value")
+        out["all_60k_images_before_vs_after"] = {
+            m.replace("Pretrained (yolo11s)", "YOLO11s").replace("Fine-tuned (yolo26m)", "YOLO26m fine-tuned"): {
+                "vehicles_per_image": _r(s.loc["n_vehicles", m]), "motorcycles_per_image": _r(s.loc["motorcycle", m]),
+                "share_of_images_with_zero_vehicles": _r(s.loc["zero_vehicle_share", m], 3)} for m in s.columns}
+    for m, f in (("YOLO26s fine-tuned", "yolo26s_ft_training.csv"), ("YOLO26m fine-tuned", "yolo26m_ft_training.csv")):
+        t = _asset(f)
+        if t is not None:
+            fit = 0.1 * t["metrics/mAP50(B)"] + 0.9 * t["metrics/mAP50-95(B)"]
+            b = t.loc[fit.idxmax()]
+            out.setdefault("training", {})[m] = (f"best epoch {int(b['epoch'])} of {int(t['epoch'].max())}, "
+                                                 f"validation mAP50 {b['metrics/mAP50(B)']:.2f}")
+    out["caveats"] = [
+        "Only 27 test images: big differences (pretrained vs fine-tuned) are solid; small ones "
+        "(YOLO26s vs YOLO26m fine-tuned) and bus/truck scores are noisy.",
+        "Buses and trucks are rare in the labels, so fine-tuned bus/truck scores are weak and unreliable.",
+        "Even the best model still misses some vehicles (counts run a little low), and night counts are "
+        "undercounted because of low light and glare.",
+        "A bigger model helped a little (YOLO11s -> YOLO26m), fine-tuning helped much more "
+        "(YOLO26m -> YOLO26m fine-tuned).",
+    ]
+    return out
+
+
 TOOLS = [dataset_overview, find_cameras, camera_stats, rank_cameras, hourly_profile,
-         day_of_week_profile, weather_effect, compare_districts, location_factors, nearby_places]
+         day_of_week_profile, weather_effect, compare_districts, location_factors, nearby_places, model_info]
 for _fn in TOOLS:
     mcp.tool(_fn)
 
