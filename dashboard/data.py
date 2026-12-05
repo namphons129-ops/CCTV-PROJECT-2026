@@ -58,6 +58,18 @@ def feature_cols(df: pd.DataFrame) -> list[str]:
     return district + osm
 
 
+def night_spans(df: pd.DataFrame) -> list[tuple[int, int]]:
+    """Runs of consecutive hours where most images are at night, e.g. [(19, 21)]."""
+    share = df.groupby("hour")["light"].apply(lambda s: s.eq("Night").mean())
+    spans = []
+    for h in sorted(int(h) for h in share[share > 0.5].index):
+        if spans and h == spans[-1][1] + 1:
+            spans[-1] = (spans[-1][0], h)
+        else:
+            spans.append((h, h))
+    return spans
+
+
 def spearman(features: pd.DataFrame, target: pd.Series) -> pd.Series:
     """Spearman correlation of each column with target (Pearson on ranks), without needing scipy."""
     return features.rank().corrwith(target.rank())
@@ -85,6 +97,8 @@ def load_places(path: Path = cfg.PLACES_CSV) -> pd.DataFrame:
     p["camera_id"] = p["camera_id"].astype(str)
     p = p[p["category"].isin(cfg.PLACE_CATS)].drop_duplicates(["camera_id", "osm_id"])
     p["type"] = p["category"].map(lambda c: cat_label(c).capitalize())
+    group_of = {c: g for g, cats in cfg.PLACE_GROUPS.items() for c in cats}
+    p["group"] = p["category"].map(group_of).fillna("Other")
     p["named"] = p["name"].notna()
     p["name"] = p["name"].fillna("(unnamed)")
     return p.reset_index(drop=True)

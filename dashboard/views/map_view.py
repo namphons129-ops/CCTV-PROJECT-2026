@@ -38,7 +38,7 @@ def _traffic_levels(f, ctx):
     c1, c2 = st.columns([2, 3])
     days = c1.radio("Days", ["All days", "Weekdays", "Weekend"], horizontal=True, key="map_days")
     c2.caption("Press ▶ to play the day hour by hour. **Green / small** = quieter than usual for that camera, "
-               "**yellow / medium** = busier than usual, **red / large** = among its busiest 20% of hours this week.")
+               "**amber / medium** = busier than usual, **red / large** = among its busiest 20% of hours this week.")
     g = f if days == "All days" else f[f["weekend"] == ("Weekday" if days == "Weekdays" else "Weekend")]
     if g.empty:
         st.info("No images for this selection.")

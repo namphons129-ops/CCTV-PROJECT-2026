@@ -2,7 +2,7 @@ import plotly.express as px
 import streamlit as st
 
 import config as cfg
-from views._common import show
+from views._common import shade_night, show
 
 
 def render(f, ctx):
@@ -20,6 +20,7 @@ def render(f, ctx):
                       color_discrete_map={"Weekday": cfg.COLORS["main"], "Weekend": cfg.COLORS["second"]},
                       title="Hourly profile: weekday vs weekend",
                       labels={"n_vehicles": "Avg vehicles / image", "hour": "Hour of day"})
+        shade_night(fig, f, ctx)
         show(fig, height=380)
     with c2:
         share = st.toggle("Show as share (%)", key="mix_share")
@@ -29,4 +30,5 @@ def render(f, ctx):
                       color_discrete_map=cfg.VEHICLE_COLORS, category_orders={"class": ctx.classes},
                       title="Vehicle mix by hour",
                       labels={"avg": "% of vehicles" if share else "Avg per image", "hour": "Hour of day"})
+        shade_night(fig, f, ctx)
         show(fig, height=340)

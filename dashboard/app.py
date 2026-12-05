@@ -17,7 +17,7 @@ import streamlit as st
 
 import config as cfg
 import data
-from views import camera, chat, locations, map_view, overview, time_patterns, weather
+from views import camera, chat, locations, map_view, model, overview, time_patterns, weather
 
 st.set_page_config(page_title="Bangkok CCTV Traffic", page_icon="🚦", layout="wide")
 
@@ -75,7 +75,7 @@ days_present = [d for d in cfg.DOW_ORDER if d in set(df["day_name"])]
 days = st.sidebar.multiselect("Day of week", days_present, placeholder="All days")
 hmin, hmax = int(df["hour"].min()), int(df["hour"].max())
 h0, h1 = st.sidebar.slider("Hour of day", hmin, hmax, (hmin, hmax))
-light = st.sidebar.radio("Daylight", ["All", "Day", "Night"], horizontal=True)
+light = st.sidebar.radio("Daylight", ["All", "Day", "Night"], horizontal=True, help=cfg.NIGHT_HELP)
 districts = st.sidebar.multiselect("District", sorted(df["district_en"].dropna().unique()),
                                    placeholder="All districts")
 
@@ -93,16 +93,22 @@ st.sidebar.caption(f"{len(f):,} of {len(df):,} images · {f['camera_id'].nunique
 # page
 # ---------------------------------------------------------------------------
 d0, d1 = df["timestamp"].min(), df["timestamp"].max()
+clock = df["timestamp"].dt.floor("10min").dt.strftime("%H:%M")  # daily capture window, e.g. 06:00–21:00
 st.title("🚦 Bangkok CCTV Traffic Dashboard")
 st.caption(f"{df['camera_id'].nunique()} cameras · {len(df):,} images · "
-           f"{d0:%d %b} – {d1:%d %b %Y}, {hmin:02d}:00–{hmax:02d}:59 · counts: **{source}**")
+           f"{d0:%d %b} – {d1:%d %b %Y}, {clock.min()}–{clock.max()} · counts: **{source}**")
 
 if f.empty:
     st.warning("No images match the filters.")
     st.stop()
 
+n_night = int(f["light"].eq("Night").sum())
+if n_night:  # night counts are undercounted (low visibility), so flag it above every tab
+    st.warning(cfg.NIGHT_WARNING.format(share=n_night / len(f)), icon="🌙")
+
 places = get_places(cfg.PLACES_CSV.stat().st_mtime) if cfg.PLACES_CSV.exists() else None
-ctx = SimpleNamespace(df=df, classes=classes, source=source, sources=sources, counts_for=counts_for, places=places)
+ctx = SimpleNamespace(df=df, classes=classes, source=source, sources=sources, counts_for=counts_for, places=places,
+                      light=light, night_spans=data.night_spans(df))
 
 TABS = {
     "Overview": overview,
@@ -111,6 +117,7 @@ TABS = {
     "Weather": weather,
     "Locations": locations,
     "Camera explorer": camera,
+    "Model": model,
 }
 for tab, view in zip(st.tabs(list(TABS)), TABS.values()):
     with tab:

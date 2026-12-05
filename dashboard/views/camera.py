@@ -3,7 +3,7 @@ import plotly.express as px
 import streamlit as st
 
 import config as cfg
-from views._common import show
+from views._common import shade_night, show
 
 
 def render(f, ctx):
@@ -32,6 +32,7 @@ def render(f, ctx):
         fig = px.line(prof, x="hour", y="avg", color="series", markers=True, title="Hourly profile",
                       color_discrete_map={"This camera": cfg.COLORS["main"], "All cameras": cfg.COLORS["reference"]},
                       labels={"avg": "Avg vehicles / image", "hour": "Hour of day"})
+        shade_night(fig, f, ctx)
         show(fig, height=360, key="cam_profile")
     with c2:
         mix = one[ctx.classes].mean().rename("avg").rename_axis("class").reset_index()

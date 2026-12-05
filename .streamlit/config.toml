@@ -1,3 +1,5 @@
 [theme]
 base = "dark"
-primaryColor = "#97D18C"
+primaryColor = "#3bb273"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"

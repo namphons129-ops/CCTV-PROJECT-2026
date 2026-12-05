@@ -68,16 +68,20 @@ def _districts(cams, places):
         if show_p.empty:
             st.info("No places of these types.")
         else:
-            fig = px.scatter_map(show_p, lat="lat", lon="lon", color="type", hover_name="name",
-                                 hover_data={"distance_m": ":.0f", "lat": False, "lon": False, "type": False},
-                                 zoom=14, map_style="carto-positron",
+            fig = px.scatter_map(show_p, lat="lat", lon="lon", color="group", hover_name="name",
+                                 hover_data={"type": True, "distance_m": ":.0f", "lat": False, "lon": False,
+                                             "group": False},
+                                 color_discrete_map=cfg.PLACE_GROUP_COLORS,
+                                 category_orders={"group": list(cfg.PLACE_GROUPS)},
+                                 zoom=14, map_style=cfg.MAP_STYLE,
                                  center={"lat": cam_pts["latitude"].mean(), "lon": cam_pts["longitude"].mean()},
-                                 labels={"distance_m": "m from camera", "type": ""})
+                                 labels={"distance_m": "m from camera", "type": "Type", "group": ""})
             fig.update_traces(marker=dict(size=10))
             fig.add_scattermap(lat=cam_pts["latitude"], lon=cam_pts["longitude"], mode="markers+text",
                                text=cam_pts["camera_id"], textposition="top right", name="📷 Camera",
                                hovertext=cam_pts["cam_label"], hoverinfo="text",
-                               marker=dict(size=16, color="black"))
+                               textfont=dict(color=cfg.CAMERA_MARKER, size=13),
+                               marker=dict(size=16, color=cfg.CAMERA_MARKER))
             show(fig, height=460, key="loc_places_map")
     with c2:
         tbl = (show_p[["type", "name", "distance_m", "cam_label"]]

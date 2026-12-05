@@ -14,6 +14,16 @@ COUNT_SOURCES = {
     "Fine-tuned (yolo26m)": ROOT / "yolo_out_ft" / "yolo_counts.csv",
 }
 
+# Night-time reliability warning (the fine-tuned model was trained on daylight frames only;
+# night/glare frames were removed while labeling, so it misses vehicles after dark)
+NIGHT_WARNING = ("**Vehicle counts are unreliable at night.** Low light and headlight glare make the model "
+                 "miss vehicles, so night counts are too low: a drop after dark comes from the model, not "
+                 "from real traffic. {share:.0%} of the images shown are at night. "
+                 "Set **Daylight → Day** in the sidebar for reliable numbers.")
+NIGHT_HELP = ("Counts are only reliable in daylight. At night the model misses many vehicles "
+              "because of low visibility, so night counts are undercounted.")
+NIGHT_SHADE_LABEL = "Night · undercounted"
+
 VEHICLES = ["car", "motorcycle", "bus", "truck"]  # bicycles dropped: ~0 detections
 COUNT_COLS = ["person", *VEHICLES, "n_vehicles"]
 DOW_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -54,12 +64,21 @@ PLACE_CATS = ["mall", "supermarket", "market", "food", "school", "university", "
 
 # ---- colours (dark theme; validated for colour-blind separation) ----
 # main = the data / group A, second = group B in a two-group comparison, reference = context line ("all cameras")
-COLORS = {"main": "#97D18C", "second": "#e1c77d", "reference": "#9c9c9c"}
+# place types grouped into 3 for the district place map (more colours can't be told apart on a map)
+PLACE_GROUPS = {
+    "Shops & food": ["mall", "supermarket", "market", "food"],
+    "Transport": ["train_station", "bus_stop", "parking", "fuel"],
+    "Schools, health & temples": ["school", "university", "hospital", "place_of_worship"],
+}
+PLACE_GROUP_COLORS = {"Shops & food": "#e76624", "Transport": "#338ced", "Schools, health & temples": "#00a888"}
+CAMERA_MARKER = "#ffffff"
+COLORS = {"main": "#3bb273", "second": "#8f6ff0", "reference": "#9c9c9c"}
 # fixed colour per vehicle type (same everywhere)
-VEHICLE_COLORS = {"car": "#6bc4d5", "motorcycle": "#ec9c7c", "bus": "#6ac3b4", "truck": "#d681c7"}
+VEHICLE_COLORS = {"car": "#338ced", "motorcycle": "#e76624", "bus": "#009e73", "truck": "#cc79a7"}
 # one-hue scale for "how much" (heatmaps, weekly map): darker = less, brighter = more
 SEQ = ["#482aa4", "#543cdc", "#7669e6", "#aa94dc", "#bdb6f8"]
 SEQ_DARK_HIGH = SEQ[::-1]  # heatmaps: light = low, dark = high
 # traffic levels only (🚦 map); always shown with a label and dot size too, never colour alone
-TRAFFIC = {"Light": "#75d49b", "Moderate": "#f3ae65", "Heavy": "#da5858"}
+TRAFFIC = {"Light": "#3bb273", "Moderate": "#d99a2b", "Heavy": "#e05252"}
 MAP_STYLE = "carto-darkmatter"
+FONT = "Inter, sans-serif"  # chart text; matches the page font in .streamlit/config.toml

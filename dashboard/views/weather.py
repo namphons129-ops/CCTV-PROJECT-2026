@@ -2,7 +2,7 @@ import plotly.express as px
 import streamlit as st
 
 import config as cfg
-from views._common import show
+from views._common import shade_night, show
 
 
 def render(f, ctx):
@@ -21,7 +21,9 @@ def render(f, ctx):
                       color_discrete_map={"Raining": cfg.COLORS["main"], "Dry": cfg.COLORS["second"]},
                       title="Raining vs dry, hour by hour",
                       labels={"n_vehicles": "Avg vehicles / image", "hour": "Hour of day"})
+        shade_night(fig, f, ctx)
         show(fig, height=380)
     st.caption("Rain is more common at some hours than others, so the hour-by-hour chart is the "
-               "fairer comparison: it compares rain vs dry at the same time of day.")
+               "fairer comparison: it compares rain vs dry at the same time of day. Rain also lowers "
+               "visibility, so part of any drop in counts while raining may be the model missing vehicles.")
 

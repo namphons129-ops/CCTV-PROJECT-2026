@@ -8,11 +8,18 @@ import streamlit as st
 
 import config as cfg
 
-MODELS = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct-0905"]
+MODEL = "openai/gpt-oss-120b"     # Groq production model with tool calling
+FALLBACK = "openai/gpt-oss-20b"   # used silently only if MODEL errors (retired, overloaded...)
 MAX_STEPS = 6  # max LLM <-> tool round trips per question
 
 SYSTEM = """You are the data assistant inside a Bangkok CCTV traffic dashboard (a university data science project).
-Data: snapshots from 100 Bangkok traffic CCTV cameras, 25-31 Aug 2026, 06:00-21:59. Vehicles in each image were counted
+Data: snapshots from 100 Bangkok traffic CCTV cameras over one week, 25-31 Aug 2026.
+COVERAGE: images were captured ONLY between 06:00 and 21:00 each day, about one image every 10 minutes per camera
+(~600 images per camera); the last snapshot each day is at 21:00. There are NO images from 21:01 to 05:59, so the
+data is NOT 24/7 and says nothing about late night or early morning. The 21:00 hour holds just that one last snapshot
+per camera, so treat 21:00 figures as thin. "Night" in this data means only the evening after sunset (about
+18:30-21:00) and a few images just after 06:00. If asked about hours outside 06:00-21:00, say there is no data.
+Vehicles in each image were counted
 with a fine-tuned YOLO model. "Vehicles per image" = average number of cars, motorcycles, buses and trucks
 visible in one snapshot. It measures how busy a camera's view is, not total traffic flow or speed.
 Rules:
@@ -21,6 +28,9 @@ Rules:
 - To name specific places (malls, schools, stations...) near a camera or district, use nearby_places.
 - Be concise: lead with the answer, then 2-4 supporting numbers (1 decimal). Use camera names, not only IDs.
 - For weather or location questions, note that it is association, not cause.
+- Counts are unreliable at night (the evening hours above): low visibility and headlight glare make the model miss vehicles, so night
+  counts are too low. When an answer uses night-time hours or compares day vs night, say this, and never
+  describe a drop after dark as real traffic getting lighter.
 - If the data can't answer the question (speeds, accidents, other dates...), say so briefly.
 - Reply in the same language as the user (Thai or English)."""
 
@@ -76,6 +86,16 @@ async def _ask(history, model, key):
                 trace.append({"tool": tc.function.name, "args": args, "result": out})
                 msgs.append({"role": "tool", "tool_call_id": tc.id, "content": out[:8000]})
     return "I hit the tool-call limit. Try a more specific question.", trace
+
+
+def _answer(history, key):
+    """Ask MODEL; if that call fails, retry once with FALLBACK before showing an error."""
+    for model in (MODEL, FALLBACK):
+        try:
+            return asyncio.run(_ask(history, model, key))
+        except Exception as e:
+            err = e
+    return f"⚠️ Couldn't get an answer right now ({type(err).__name__}: {err}). Please try again.", []
 
 
 def _show_trace(trace):
@@ -163,8 +183,7 @@ def chat_ui(ctx):
 
     st.caption("Ask about the traffic data in English or Thai. Answers come from MCP tools run on all images "
                "(the sidebar filters don't apply here).")
-    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    model = c1.selectbox("Model", MODELS, key="chat_model")
+    _, c2 = st.columns([3, 1])
     if c2.button("Clear chat", key="chat_clear", width="stretch"):
         st.session_state["chat"] = []
     history = st.session_state.setdefault("chat", [])
@@ -184,10 +203,7 @@ def chat_ui(ctx):
                 st.markdown(question)
             with st.chat_message("assistant"):
                 with st.spinner("Querying the data…"):
-                    try:
-                        answer, trace = asyncio.run(_ask(history, model, key))
-                    except Exception as e:
-                        answer, trace = f"⚠️ {type(e).__name__}: {e}", []
+                    answer, trace = _answer(history, key)
                 st.markdown(answer)
                 _show_trace(trace)
         history.append({"role": "assistant", "content": answer, "trace": trace})

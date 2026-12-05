@@ -20,7 +20,8 @@ import data  # noqa: E402
 
 mcp = FastMCP(
     "Bangkok CCTV Traffic",
-    instructions="Traffic counts from 100 Bangkok CCTV cameras (25-31 Aug 2026, 06:00-21:59). "
+    instructions="Traffic counts from 100 Bangkok CCTV cameras (25-31 Aug 2026). Images exist ONLY 06:00-21:00 "
+                 "each day (about every 10 min per camera; last snapshot at 21:00); no data 21:01-05:59. "
                  "Vehicles per image = avg vehicles detected by YOLO in one CCTV snapshot.",
 )
 
@@ -127,6 +128,8 @@ def _filter(d, camera_id=None, district=None, day=None, weekend=None, hour=None)
 def dataset_overview() -> dict:
     """What the dataset covers plus city-wide headline numbers. Call this first for general questions."""
     d = _df()
+    clock = d["timestamp"].dt.floor("10min").dt.strftime("%H:%M")
+    first, last = clock.min(), clock.max()
     hourly = d.groupby("hour")["n_vehicles"].mean()
     return {
         "counts_source": _STATE["source"],
@@ -134,7 +137,12 @@ def dataset_overview() -> dict:
         "cameras": int(d["camera_id"].nunique()),
         "districts": int(d["district_en"].nunique()),
         "dates": f"{d['timestamp'].min():%Y-%m-%d} to {d['timestamp'].max():%Y-%m-%d}",
-        "hours": f"{int(d['hour'].min()):02d}:00-{int(d['hour'].max()):02d}:59",
+        "hours": f"{first}-{last}",
+        "capture_schedule": f"About one snapshot every 10 minutes per camera, only between {first} and {last} "
+                            "each day (the last snapshot is at 21:00). No images overnight, so this is NOT 24/7 data.",
+        "hour_21_note": "The 21:00 hour holds only the single 21:00 snapshot per camera, so 21:00 figures are thin.",
+        "images_per_camera": int(round(len(d) / d["camera_id"].nunique())),
+        "night_means": "Evening after sunset (about 18:30-21:00); counts there are less reliable.",
         "avg_vehicles_per_image": _r(d["n_vehicles"].mean()),
         "avg_per_image_by_type": {c: _r(d[c].mean()) for c in data.classes_in(d)},
         "busiest_hour": f"{int(hourly.idxmax()):02d}:00",
@@ -209,7 +217,8 @@ def hourly_profile(
     p = f.groupby("hour")[_col(vehicle)].mean()
     return {"by_hour": {f"{int(h):02d}:00": _r(v) for h, v in p.items()},
             "peak_hour": f"{int(p.idxmax()):02d}:00", "quietest_hour": f"{int(p.idxmin()):02d}:00",
-            "images": int(len(f))}
+            "images": int(len(f)),
+            "note": "Images exist only 06:00-21:00 (21:00 = one snapshot per camera); no overnight images."}
 
 
 def day_of_week_profile(camera_id: CameraId = None, district: District = None, vehicle: VehicleArg = "all") -> dict:
