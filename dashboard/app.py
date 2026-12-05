@@ -22,8 +22,8 @@ from views import camera, chat, locations, map_view, model, overview, time_patte
 st.set_page_config(page_title="Bangkok CCTV Traffic", page_icon="🚦", layout="wide")
 # spread the main tabs evenly across the full width
 st.markdown("""<style>
-.stTabs [data-baseweb="tab-list"] { gap: 0; }
-.stTabs [data-baseweb="tab-list"] button[data-baseweb="tab"] { flex: 1 1 0; justify-content: center; }
+[data-testid="stTabs"] [role="tablist"] { width: 100%; gap: 0; }
+[data-testid="stTabs"] [data-testid="stTab"] { flex: 1 1 0; justify-content: center; text-align: center; }
 </style>""", unsafe_allow_html=True)
 
 
