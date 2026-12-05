@@ -10,8 +10,11 @@ PLACES_CSV = ROOT / "external_data" / "clean" / "osm_nearby_places_long.csv"  # 
 #
 # (A road-polygon ROI filter was tested and dropped: a visual spot check showed it
 #  removed on-road vehicles, so the dashboard uses the unfiltered fine-tuned counts.)
+# yolo_counts_dedup.csv = same counts with cross-label duplicate boxes removed (7_dedup_boxes.py);
+# falls back to the raw yolo_counts.csv if the cleaned file isn't there.
+_FT = ROOT / "yolo_out_ft" / "yolo_counts_dedup.csv"
 COUNT_SOURCES = {
-    "Fine-tuned (yolo26m)": ROOT / "yolo_out_ft" / "yolo_counts.csv",
+    "Fine-tuned (yolo26m)": _FT if _FT.exists() else ROOT / "yolo_out_ft" / "yolo_counts.csv",
 }
 
 # Night-time reliability warning (the fine-tuned model was trained on daylight frames only;

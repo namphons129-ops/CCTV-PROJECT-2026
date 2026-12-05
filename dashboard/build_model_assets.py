@@ -25,8 +25,9 @@ import config as cfg  # noqa: E402
 
 ROOT, ASSETS = cfg.ROOT, Path(__file__).resolve().parent / "assets"
 VEH = cfg.VEHICLES  # car, motorcycle, bus, truck
-MODELS = {"Pretrained (yolo11s)": ("yolo_out/yolo_counts.csv", "yolo_out/yolo_boxes.csv"),
-          "Fine-tuned (yolo26m)": ("yolo_out_ft/yolo_counts.csv", "yolo_out_ft/yolo_boxes.csv.gz")}
+MODELS = {"Pretrained (yolo11s)": ("yolo_out/yolo_counts_dedup.csv", "yolo_out/yolo_boxes.csv"),
+          "Fine-tuned (yolo26m)": ("yolo_out_ft/yolo_counts_dedup.csv", "yolo_out_ft/yolo_boxes.csv.gz")}
+# *_dedup.csv come from 7_dedup_boxes.py (duplicate boxes with different labels removed); raw files as fallback
 SAMPLE_HOURS = range(9, 17)  # daytime only: both models are weak at night
 
 
@@ -39,7 +40,8 @@ def main():
     rows = []
     counts = {}
     for name, (cpath, _) in MODELS.items():
-        c = pd.read_csv(ROOT / cpath, usecols=["path", *VEH]).drop_duplicates("path", keep="last")
+        cfile = ROOT / cpath if (ROOT / cpath).exists() else ROOT / cpath.replace("_dedup", "")
+        c = pd.read_csv(cfile, usecols=["path", *VEH]).drop_duplicates("path", keep="last")
         c["n_vehicles"] = c[VEH].sum(axis=1)
         counts[name] = img.merge(c, on="path", how="inner")
     common = set(counts[list(MODELS)[0]]["path"]) & set(counts[list(MODELS)[1]]["path"])
@@ -58,7 +60,11 @@ def main():
     sample = day.groupby("camera_id", group_keys=False).sample(1, random_state=7).sort_values("camera_id")
     sample[["path", "camera_id", "timestamp"]].to_csv(ASSETS / "model_sample_images.csv", index=False)
 
-    # 3) boxes for those images (vehicle classes only)
+    # 3) boxes for those images (vehicle classes only). Skipped if the file already exists, because
+    #    6_compare_models.py writes a better version of it (all 5 models, same settings).
+    if (ASSETS / "model_sample_boxes.csv").exists():
+        print(f"summary rows {len(rows)}, sample images {len(sample)}; kept existing model_sample_boxes.csv")
+        return
     keep = set(sample["path"])
     out = []
     for name, (_, bpath) in MODELS.items():

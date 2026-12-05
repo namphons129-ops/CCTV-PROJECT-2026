@@ -1,26 +1,26 @@
 model,fine_tuned,type,avg_per_image
-YOLO11s,False,car,5.091
-YOLO11s,False,motorcycle,0.575
-YOLO11s,False,bus,0.33
-YOLO11s,False,truck,1.134
+YOLO11s,False,car,4.928
+YOLO11s,False,motorcycle,0.556
+YOLO11s,False,bus,0.285
+YOLO11s,False,truck,0.884
 YOLO11s,False,zero_vehicle_share,0.057
-YOLO26s,False,car,5.53
-YOLO26s,False,motorcycle,0.81
-YOLO26s,False,bus,0.191
-YOLO26s,False,truck,0.762
-YOLO26s,False,zero_vehicle_share,0.031
-YOLO26m,False,car,5.942
-YOLO26m,False,motorcycle,0.923
-YOLO26m,False,bus,0.27
-YOLO26m,False,truck,1.087
+YOLO26s,False,car,5.432
+YOLO26s,False,motorcycle,0.784
+YOLO26s,False,bus,0.16
+YOLO26s,False,truck,0.593
+YOLO26s,False,zero_vehicle_share,0.034
+YOLO26m,False,car,5.785
+YOLO26m,False,motorcycle,0.887
+YOLO26m,False,bus,0.214
+YOLO26m,False,truck,0.866
 YOLO26m,False,zero_vehicle_share,0.026
-YOLO26s fine-tuned,True,car,8.671
-YOLO26s fine-tuned,True,motorcycle,3.077
-YOLO26s fine-tuned,True,bus,0.146
-YOLO26s fine-tuned,True,truck,0.434
+YOLO26s fine-tuned,True,car,8.564
+YOLO26s fine-tuned,True,motorcycle,3.045
+YOLO26s fine-tuned,True,bus,0.123
+YOLO26s fine-tuned,True,truck,0.339
 YOLO26s fine-tuned,True,zero_vehicle_share,0.014
-YOLO26m fine-tuned,True,car,7.819
-YOLO26m fine-tuned,True,motorcycle,2.977
-YOLO26m fine-tuned,True,bus,0.145
-YOLO26m fine-tuned,True,truck,0.389
+YOLO26m fine-tuned,True,car,7.743
+YOLO26m fine-tuned,True,motorcycle,2.951
+YOLO26m fine-tuned,True,bus,0.125
+YOLO26m fine-tuned,True,truck,0.323
 YOLO26m fine-tuned,True,zero_vehicle_share,0.017

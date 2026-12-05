@@ -14,6 +14,7 @@
 !/yolo_out_ft/
 /yolo_out_ft/*
 !/yolo_out_ft/yolo_counts.csv
+!/yolo_out_ft/yolo_counts_dedup.csv
 !/external_data/
 /external_data/*
 !/external_data/clean/
