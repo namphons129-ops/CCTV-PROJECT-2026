@@ -111,6 +111,7 @@ def _show_trace(trace):
 
 # ---------------------------------------------------------------------------
 # floating 💬 button (bottom-right, every tab) -> chat in a pop-up dialog
+# (raised to 5rem so it sits above Streamlit's own bottom-right controls)
 # ---------------------------------------------------------------------------
 def _shade(hex_color: str, factor: float) -> str:
     """Darken (factor < 1) a #rrggbb colour."""
@@ -135,7 +136,7 @@ def _fab_css() -> str:
     return f"""
 <style>
 .st-key-chat_fab {{
-    position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 999990; width: auto !important;
+    position: fixed; bottom: 5rem; right: 1.5rem; z-index: 999990; width: auto !important;
 }}
 .st-key-chat_fab button {{
     border-radius: 999px; padding: 0.9rem 1.6rem; font-weight: 700; font-size: 1.15rem; min-height: 3.4rem;
