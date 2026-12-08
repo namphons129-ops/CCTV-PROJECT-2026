@@ -18,8 +18,8 @@ DOT = {"Light": 7, "Moderate": 11, "Heavy": 17}  # size repeats the level for co
 
 
 def render(f, ctx):
-    mode = st.radio("Show", ["🚦 Traffic level by hour", "Weekly average"], horizontal=True, key="map_mode")
-    if mode.startswith("🚦"):
+    mode = st.radio("Show", ["Traffic level by hour", "Weekly average"], horizontal=True, key="map_mode")
+    if mode == "Traffic level by hour":
         _traffic_levels(f, ctx)
     else:
         _weekly(f, ctx)
@@ -37,8 +37,10 @@ def _baseline(df: pd.DataFrame) -> dict:
 def _traffic_levels(f, ctx):
     c1, c2 = st.columns([2, 3])
     days = c1.radio("Days", ["All days", "Weekdays", "Weekend"], horizontal=True, key="map_days")
-    c2.caption("Press ▶ to play the day hour by hour. **Green / small** = quieter than usual for that camera, "
-               "**amber / medium** = busier than usual, **red / large** = among its busiest 20% of hours this week.")
+    c2.caption("Press ▶ to play the day hour by hour.\n\n"
+               "- **Green / small**: quieter than usual for that camera\n"
+               "- **Yellow / medium**: busier than usual\n"
+               "- **Red / large**: among its busiest 20% of hours this week")
     g = f if days == "All days" else f[f["weekend"] == ("Weekday" if days == "Weekdays" else "Weekend")]
     if g.empty:
         st.info("No images for this selection.")

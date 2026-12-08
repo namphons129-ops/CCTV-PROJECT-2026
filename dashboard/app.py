@@ -108,8 +108,8 @@ if f.empty:
     st.stop()
 
 n_night = int(f["light"].eq("Night").sum())
-if n_night:  # night counts are undercounted (low visibility), so flag it above every tab
-    st.warning(cfg.NIGHT_WARNING.format(share=n_night / len(f)), icon="🌙")
+if n_night:  # night counts are undercounted (low visibility), so flag it in the sidebar
+    st.sidebar.warning(cfg.NIGHT_WARNING.format(share=n_night / len(f)), icon="🌙")
 
 places = get_places(cfg.PLACES_CSV.stat().st_mtime) if cfg.PLACES_CSV.exists() else None
 ctx = SimpleNamespace(df=df, classes=classes, source=source, sources=sources, counts_for=counts_for, places=places,
