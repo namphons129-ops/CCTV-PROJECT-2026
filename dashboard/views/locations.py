@@ -26,7 +26,7 @@ def render(f, ctx):
 def _districts(cams, places):
     st.subheader("What's around each district")
     st.caption("Places from OpenStreetMap within 500 m of each camera, grouped by the camera's district. "
-               "Districts are sorted busiest → quietest; the label shows avg vehicles per image and number of cameras.")
+               "Districts are sorted from busiest to quietest.")
 
     dist = (cams.groupby("district_en").agg(avg=("avg_vehicles", "mean"), cameras=("camera_id", "size"))
             .sort_values("avg", ascending=False))
@@ -34,7 +34,7 @@ def _districts(cams, places):
     cats = [c for c in cfg.PLACE_CATS if c in set(p["category"])]
 
     # heatmap: districts (busiest at top) x place types
-    per_cam = st.toggle("Per camera (fairer: districts have 1–7 cameras)", value=True, key="loc_percam")
+    per_cam = st.toggle("Per camera (districts have 1–7 cameras)", value=True, key="loc_percam")
     u = p.drop_duplicates(["district_en", "osm_id"])
     heat = (u.pivot_table(index="district_en", columns="category", values="osm_id", aggfunc="count", fill_value=0)
             .reindex(index=dist.index, columns=cats, fill_value=0))
@@ -131,7 +131,7 @@ def _key_finding(cams):
         major_up = any(c[6:-5] in MAJOR_ROADS and rho[c] > 0 for c in top)
         minor_down = any(c[6:-5] in MINOR_ROADS and rho[c] < 0 for c in top)
         if major_up:
-            st.markdown("**In short:** busy cameras sit on major roads"
+            st.markdown("**Busy cameras sit on major roads**"
                         + (", quiet ones on side streets." if minor_down else "."))
         st.caption(f"Busiest = avg ≥ {busy['avg_vehicles'].min():.1f} vehicles/image, quietest = avg ≤ "
                    f"{quiet['avg_vehicles'].max():.1f}. Places/roads from OpenStreetMap. Association, not cause.")
