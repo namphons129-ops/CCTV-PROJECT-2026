@@ -72,8 +72,8 @@ def _count_text(boxes: pd.DataFrame) -> str:
 # ---------------------------------------------------------------------------
 def render(f, ctx):
     st.subheader("How the vehicles were counted")
-    st.caption("Vehicles were counted with YOLO object-detection models. Off-the-shelf models are trained on everyday "
-               "photos and miss many motorcycles and small, far-away vehicles in CCTV views, so we hand-corrected "
+    st.caption("Vehicles were counted with YOLO object-detection models. Pretrained models "
+               "miss many motorcycles and small, far-away vehicles in CCTV views, so we hand-corrected "
                "**273 CCTV images** in Roboflow and fine-tuned on them. Five models are compared below; the dashboard "
                "uses **YOLO26m fine-tuned**.")
     st.dataframe(ABOUT, hide_index=True, width="stretch")
@@ -120,7 +120,7 @@ def _accuracy():
     ev = ev.set_index("model").loc[_order(ev["model"])].reset_index()
     n_img, n_veh = int(ev["images"].iloc[0]), int(ev["true_vehicles"].iloc[0])
     st.caption(f"All models scored on the same **{n_img} held-out images** ({n_veh} hand-labelled vehicles) that the "
-               "fine-tuned models never trained on. Fine-tuned models in colour, pretrained in grey.")
+               "fine-tuned models never trained on.")
     charts = [("map50", "Detection score (mAP50)", "0–1, higher is better. Overall quality of the boxes.", ".2f"),
               ("recall", "Recall", "Share of real vehicles found. Higher is better.", ".0%"),
               ("count_mae", "Counting error", "Average miss in vehicles per image (|predicted − true|). "
@@ -175,8 +175,7 @@ def _counts():
     for m, t in totals.items():
         fig.add_annotation(x=m, y=t, text=f"{t:.1f}", showarrow=False, yshift=10)
     show(fig, height=380, key="model_counts")
-    st.caption(note + " More is not automatically better (a model can also invent vehicles), which is why the "
-               "accuracy scores above matter.")
+    st.caption(note + " More is not automatically better (a model can also invent vehicles).")
 
 
 def _side_by_side(ctx):
@@ -231,4 +230,6 @@ def _training():
                   labels={"metrics/mAP50(B)": "mAP50 (0–1)", "epoch": "Training epoch", "model": ""})
     show(fig, height=320, key="model_training")
     st.caption("Measured during training on the validation images. Training stopped early once scores stopped "
-               "improving, and the best epoch was kept. The validation set is small, so scores jump between epochs.")
+               "improving, and the best epoch was kept. The validation set is small, so scores jump between epochs. "
+               "Precision/recall are left out here because training reports them at a different confidence cut-off "
+               "than the dashboard; the accuracy section above uses the dashboard's setting.")
