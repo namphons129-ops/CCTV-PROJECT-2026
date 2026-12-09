@@ -231,6 +231,4 @@ def _training():
                   labels={"metrics/mAP50(B)": "mAP50 (0–1)", "epoch": "Training epoch", "model": ""})
     show(fig, height=320, key="model_training")
     st.caption("Measured during training on the validation images. Training stopped early once scores stopped "
-               "improving, and the best epoch was kept. The validation set is small, so scores jump between epochs. "
-               "Precision/recall are left out here because training reports them at a different confidence cut-off "
-               "than the dashboard; the accuracy section above uses the dashboard's setting.")
+               "improving, and the best epoch was kept. The validation set is small, so scores jump between epochs.")
