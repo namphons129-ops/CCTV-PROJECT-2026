@@ -28,14 +28,6 @@ def summary_points(f, classes) -> list[str]:
         diff = 1 - wk["Weekend"] / wk["Weekday"]
         if abs(diff) >= 0.05:
             points.append(f"Weekends are {abs(diff):.0%} {'quieter' if diff > 0 else 'busier'} than weekdays")
-
-    if "motorcycle" in classes:
-        per_hour = d.groupby("hour")[classes].sum()
-        total = per_hour.to_numpy().sum()
-        if total > 0:
-            moto = (per_hour["motorcycle"] / per_hour.sum(axis=1)).reindex(by_hour.index)
-            points.append(f"Motorcycles are {per_hour['motorcycle'].sum() / total:.0%} of vehicles, "
-                          f"up to {moto.max():.0%} at {moto.idxmax():02d}:00")
     return points
 
 
