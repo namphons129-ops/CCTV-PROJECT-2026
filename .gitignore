@@ -8,6 +8,13 @@
 !/.gitignore
 !/.gitattributes
 
+# --- portfolio files ---
+!/README.md
+!/docs/
+!/notebooks/
+!/webscraping_api/
+/webscraping_api/__pycache__/
+
 # --- data the dashboard reads ---
 !/images_clean.csv
 !/cctv_images/
