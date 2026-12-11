@@ -5,7 +5,7 @@ Detecting and counting vehicles in **60,000+ images from 100 Bangkok road CCTV c
 > Data Science final project (2190513), Chulalongkorn University, 2026
 
 <img width="2880" height="1508" alt="image" src="https://github.com/user-attachments/assets/4f42ddd9-4ccc-491d-9fdd-367d0522bd16" />
-**Link to dashboard**     https://cctv-project-2026-ar3cx8sapiknatdsveeqfa.streamlit.app/
+**Link to dashboard**:     https://cctv-project-2026-ar3cx8sapiknatdsveeqfa.streamlit.app/
 
 ## Highlights
 
