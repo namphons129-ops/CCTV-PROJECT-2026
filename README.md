@@ -82,5 +82,5 @@ To try the MCP server on its own: `fastmcp dev dashboard/mcp_server.py`
 
 ## Team
 - **Manassanan Sotanapun**: Web scraping, YOLO labeling and fine-tuning, Streamlit dashboard, MCP chatbot
-- **Chonlakorn Na Ranong**: EDA, Web scraping, Dashboard design
-- **Nyi Lynn Htet**: EDA, Final data insights, Video scripting
+- **Chonlakorn Na Ranong**: EDA, Web scraping, Dashboard design, Presentation slides
+- **Nyi Lynn Htet**: EDA, Final data insights, Video scripting, Presentation slides
