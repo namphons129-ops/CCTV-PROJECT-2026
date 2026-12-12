@@ -63,3 +63,21 @@ SEQ_DARK_HIGH = SEQ[::-1]  # heatmaps: light = low, dark = high
 # traffic levels only (🚦 map); always shown with a label and dot size too, never colour alone
 TRAFFIC = {"Light": "#69B45A", "Moderate": "#e0923f", "Heavy": "#dc3131"}
 MAP_STYLE = "carto-darkmatter"
+
+# ---- added: names used by app.py / views / data.py but missing here ----
+FONT = "Source Sans Pro, sans-serif"
+CAMERA_MARKER = "#ffffff"
+NIGHT_HELP = "Day / Night comes from sunrise and sunset times (Open-Meteo) at each image's timestamp."
+NIGHT_WARNING = "{share:.0%} of the filtered images are at night. Night counts are likely too low (poor visibility)."
+NIGHT_SHADE_LABEL = "Night"
+PLACE_GROUPS = {
+    "Shopping & food": ["mall", "supermarket", "market", "food"],
+    "Education": ["school", "university"],
+    "Health": ["hospital"],
+    "Religion": ["place_of_worship"],
+    "Transport": ["train_station", "bus_stop", "parking", "fuel"],
+}
+PLACE_GROUP_COLORS = {
+    "Shopping & food": "#eb8b66", "Education": "#54bdd2", "Health": "#dc3131",
+    "Religion": "#e0c85a", "Transport": "#cc6ebb", "Other": "#9c9c9c",
+}
